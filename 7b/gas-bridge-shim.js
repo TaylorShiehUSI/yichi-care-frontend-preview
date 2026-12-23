@@ -297,24 +297,33 @@
         const sec = Math.floor(elapsed / 1000);
 
         if (elapsed >= TIMEOUT_MS) {
-          // If Stage 1 NotebookLM already arrived, return it immediately instead of failing!
+          // If Stage 1 NotebookLM already arrived, give Muse up to 20s extra grace (80s total) before falling back to raw NLM
           if (jobState.latestStage1?.nlm_text) {
-            const s1 = jobState.latestStage1;
-            const text = s1.nlm_text + '\n\n---\n【課後實驗版 7B 提醒】Muse 語氣整理逾時，已優先為您呈現 NotebookLM 原始查核資料；實際處置請與醫療人員再次確認。';
-            saveHistory([...history, { q: d.question.slice(0, 100), a: s1.nlm_text.slice(0, 150) }]);
-            cleanup();
-            hideDock();
-            postExt({
-              id: d.id,
-              type: 'result',
-              sessionKey: d.sessionKey,
-              turn: d.turn,
-              text,
-              citations: s1.citations || [],
-              citationsComplete: Boolean(s1.citationsComplete),
-            });
-            return;
-          }
+            if (elapsed < TIMEOUT_MS + 20_000) {
+              showDock({
+                title: '步驟 2/2：Muse AI 最後潤飾中…',
+                pct: 92,
+                msg: '已取得 NotebookLM 真實資料，正在等待 Muse AI 完成最後收尾…',
+                elapsedSec: sec,
+              });
+            } else {
+              const s1 = jobState.latestStage1;
+              const text = s1.nlm_text + '\n\n---\n【課後實驗版 7B 提醒】Muse 語氣整理逾時，已優先為您呈現 NotebookLM 原始查核資料；實際處置請與醫療人員再次確認。';
+              saveHistory([...history, { q: d.question.slice(0, 100), a: s1.nlm_text.slice(0, 150) }]);
+              cleanup();
+              hideDock();
+              postExt({
+                id: d.id,
+                type: 'result',
+                sessionKey: d.sessionKey,
+                turn: d.turn,
+                text,
+                citations: s1.citations || [],
+                citationsComplete: Boolean(s1.citationsComplete),
+              });
+              return;
+            }
+          } else {
 
           // Offer one-click switch to built-in reviewed articles (or keep waiting briefly)
           showDock({
@@ -340,6 +349,7 @@
           }
           // Extend another 30s
           jobState.extended = true;
+          }
         }
 
         let poll;
