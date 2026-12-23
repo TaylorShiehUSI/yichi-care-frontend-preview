@@ -457,13 +457,23 @@
     const section = document.getElementById('quick-search');
     if (!section) return;
 
-    // 1. Update 7A2 helper line ("本機擴充功能...") to accurate 7B copy
+    // 1. Update 7A2 helper line ("本機擴充功能...") and loading line ("由您自己登入的 NotebookLM...")
     for (const p of section.querySelectorAll('p')) {
       if (p.dataset.yichi7bPatched) continue;
       const t = (p.textContent || '').trim();
       if (t.includes('本機擴充功能') && t.includes('NotebookLM')) {
         p.dataset.yichi7bPatched = '1';
         p.textContent = '課後實驗版 7B：免安裝擴充功能，按「查詢」會透過雲端佇列向 NotebookLM 查核真實來源，再由 Muse AI 以溫暖口語整理，下方保留原始查核回答與引用；點選常見問題仍以關鍵字比對。回答尚未經專家覆核，請不要輸入姓名、電話、身分證字號。';
+      } else if (t.includes('由您自己登入的 NotebookLM') || t.includes('請不要關閉 NotebookLM 分頁')) {
+        p.dataset.yichi7bPatched = '1';
+        p.textContent = '查詢後台 NotebookLM 回答，通常需要 10 到 60 秒，請耐心，先來口三花特調 ☕';
+        const parent = p.parentElement;
+        if (parent && !parent.querySelector('.yichi7b-sanhua-wrap')) {
+          const wrap = document.createElement('div');
+          wrap.className = 'yichi7b-sanhua-wrap';
+          wrap.innerHTML = '<img class="yichi7b-sanhua-img" src="./sanhua-special.jpg" alt="三花特調"><span class="yichi7b-sanhua-cap">晨光咖啡・三花特調陪您稍候片刻</span>';
+          p.insertAdjacentElement('afterend', wrap);
+        }
       }
     }
 
