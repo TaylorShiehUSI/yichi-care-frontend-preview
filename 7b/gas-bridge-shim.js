@@ -31,6 +31,7 @@
 
   let health = { checked: false, online: false, nlm_ok: false, muse_ok: false };
   let activeJob = null;
+  let latestRawNlm = null; // { nlm_text, engine_used } for collapsible raw NotebookLM panel
 
   function getClientId() {
     try {
@@ -376,6 +377,9 @@
         } else if (st.status === 'DONE') {
           const summaryForHistory = (st.nlm_text || st.text || '').replace(/\s+/g, ' ').slice(0, 150);
           saveHistory([...history, { q: d.question.slice(0, 100), a: summaryForHistory }]);
+          latestRawNlm = (st.nlm_text && st.engine_used === 'nlm+muse')
+            ? { nlm_text: st.nlm_text, engine_used: st.engine_used }
+            : null;
           cleanup();
           hideDock();
           postExt({
@@ -387,6 +391,8 @@
             citations: st.citations || [],
             citationsComplete: Boolean(st.citationsComplete),
           });
+          setTimeout(patch7bDom, 120);
+          setTimeout(patch7bDom, 500);
           return;
         } else if (st.status === 'FAILED' || st.status === 'CANCELLED') {
           if (st.error_code === 'WORKER_OFFLINE') {
@@ -436,10 +442,82 @@
     }
   });
 
+  /* ========================= 7B Copy & Raw NLM Panel Patcher ========================= */
+  function patch7bDom() {
+    const section = document.getElementById('quick-search');
+    if (!section) return;
+
+    // 1. Update 7A2 helper line ("本機擴充功能...") to accurate 7B copy
+    for (const p of section.querySelectorAll('p')) {
+      if (p.dataset.yichi7bPatched) continue;
+      const t = (p.textContent || '').trim();
+      if (t.includes('本機擴充功能') && t.includes('NotebookLM')) {
+        p.dataset.yichi7bPatched = '1';
+        p.textContent = '課後實驗版 7B：免安裝擴充功能，按「查詢」會透過雲端佇列向 NotebookLM 查核真實來源，再由 Muse AI 以溫暖口語整理，下方保留原始查核回答與引用；點選常見問題仍以關鍵字比對。回答尚未經專家覆核，請不要輸入姓名、電話、身分證字號。';
+      }
+    }
+
+    // 2. Update green badge ("NotebookLM 原始回答") -> "NotebookLM 查核 ＋ Muse AI 整理"
+    let resultCard = null;
+    for (const el of section.querySelectorAll('span, p, div')) {
+      if (el.children.length > 2) continue;
+      const txt = (el.textContent || '').trim();
+      if (txt === 'NotebookLM 原始回答' || txt === 'NotebookLM 查核 ＋ Muse AI 整理' || txt === 'NotebookLM 查核回答') {
+        const label = latestRawNlm?.engine_used === 'nlm+muse'
+          ? 'NotebookLM 查核 ＋ Muse AI 整理'
+          : 'NotebookLM 查核回答';
+        if (txt !== label) {
+          for (const node of el.childNodes) {
+            if (node.nodeType === Node.TEXT_NODE && node.textContent.includes('NotebookLM')) {
+              node.textContent = ' ' + label;
+            }
+          }
+        }
+        resultCard = el.closest('article, section, div.rounded-lg, div.rounded-xl') || el.parentElement?.parentElement;
+      }
+    }
+
+    // 3. Inject collapsible raw NotebookLM answer panel right before citations
+    if (latestRawNlm?.nlm_text && resultCard) {
+      const existing = resultCard.querySelector('.yichi7b-nlm-raw');
+      if (existing && existing.dataset.nlmHash === String(latestRawNlm.nlm_text.length)) return;
+      if (existing) existing.remove();
+
+      const details = document.createElement('details');
+      details.className = 'yichi7b-nlm-raw';
+      details.dataset.nlmHash = String(latestRawNlm.nlm_text.length);
+      const summary = document.createElement('summary');
+      summary.textContent = 'NotebookLM 原始查核回答（未經 Muse 潤飾）';
+      const body = document.createElement('div');
+      body.className = 'yichi7b-nlm-raw-body';
+      body.textContent = latestRawNlm.nlm_text;
+      details.append(summary, body);
+
+      // Insert just before the citations block ("引用來源") if present, else append to card
+      const citAnchor = [...resultCard.querySelectorAll('div, section, h4, p')].find((el) =>
+        (el.textContent || '').trim().startsWith('引用來源')
+      );
+      if (citAnchor && citAnchor.parentElement === resultCard) {
+        resultCard.insertBefore(details, citAnchor);
+      } else if (citAnchor?.parentElement?.parentElement === resultCard) {
+        resultCard.insertBefore(details, citAnchor.parentElement);
+      } else {
+        resultCard.appendChild(details);
+      }
+    }
+  }
+
+  function startObserver() {
+    patch7bDom();
+    const obs = new MutationObserver(() => patch7bDom());
+    obs.observe(document.body, { childList: true, subtree: true });
+  }
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => { mountUi(); checkHealth(); });
+    document.addEventListener('DOMContentLoaded', () => { mountUi(); checkHealth(); startObserver(); });
   } else {
     mountUi();
     checkHealth();
+    startObserver();
   }
 })();

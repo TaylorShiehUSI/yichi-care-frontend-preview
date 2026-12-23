@@ -189,6 +189,54 @@
   display: none !important;
 }
 
+/* Collapsible raw NotebookLM original answer inside result card */
+.yichi7b-nlm-raw {
+  margin-top: 16px;
+  border: 1.5px solid #d1d5db;
+  border-radius: 12px;
+  background: #f9fafb;
+  overflow: hidden;
+  font-family: system-ui, -apple-system, "Noto Sans TC", sans-serif;
+}
+
+.yichi7b-nlm-raw > summary {
+  cursor: pointer;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #374151;
+  background: #f3f4f6;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.yichi7b-nlm-raw > summary::-webkit-details-marker {
+  display: none;
+}
+
+.yichi7b-nlm-raw > summary::after {
+  content: "展開對照 ▾";
+  font-size: 12px;
+  font-weight: 600;
+  color: #2d6a4f;
+}
+
+.yichi7b-nlm-raw[open] > summary::after {
+  content: "收合原文 ▴";
+}
+
+.yichi7b-nlm-raw-body {
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #374151;
+  white-space: pre-wrap;
+  border-top: 1px solid #e5e7eb;
+}
+
 @media print {
   .yichi7b-dock,
   .yichi7b-context-bar {
